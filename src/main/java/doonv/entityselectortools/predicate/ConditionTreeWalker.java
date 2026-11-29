@@ -12,8 +12,11 @@ import net.minecraft.world.phys.AABB;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 public class ConditionTreeWalker {
     private static final ClassValue<Method[]> POSITION_GETTERS = new ClassValue<>() {
@@ -37,18 +40,29 @@ public class ConditionTreeWalker {
 
     public static List<AABB> walk(LootItemCondition condition) {
         List<AABB> boxes = new ArrayList<>();
-        walk(condition, boxes);
+        //~ if >=26.3 'boxes' -> 'boxes, Collections.newSetFromMap(new IdentityHashMap<>())'
+        walk(condition, boxes, Collections.newSetFromMap(new IdentityHashMap<>()));
         return boxes;
     }
 
-    private static void walk(LootItemCondition condition, List<AABB> boxes) {
+    // Since 26.3, composite terms can reference registered predicates and predicate tags, so a datapack
+    // can form a cycle (vanilla only warns about it). `visited` holds the conditions already walked, by
+    // identity, so revisits are skipped instead of recursing forever.
+    //~ if >=26.3 'boxes' -> 'boxes, Set<LootItemCondition> visited'
+    private static void walk(LootItemCondition condition, List<AABB> boxes, Set<LootItemCondition> visited) {
+        //? if >=26.3
+        if (!visited.add(condition)) return;
         switch (condition) {
             case LocationCheck loc -> extract(loc, boxes);
             case CompositeLootItemCondition comp -> {
-                //~ if >=26.3 'LootItemCondition term' -> 'Holder<LootItemCondition> term'
-                for (Holder<LootItemCondition> term : ((CompositeLootItemConditionAccessor) comp).getTerms()) {
+                var terms = ((CompositeLootItemConditionAccessor) comp).getTerms();
+                // Iterating an unbound tag (HolderSet.Named) throws, so check the set itself first.
+                //? if >=26.3
+                if (!terms.isBound()) return;
+                //~ if >=26.3 'LootItemCondition' -> 'Holder<LootItemCondition>'
+                for (Holder<LootItemCondition> term : terms) {
                     //? if >=26.3 {
-                    if (term.isBound()) walk(term.value(), boxes);
+                    if (term.isBound()) walk(term.value(), boxes, visited);
                     //?} else
                     //walk(term, boxes);
                 }
