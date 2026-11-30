@@ -4,7 +4,7 @@ publish.curseforge = 1585354
 loomx.loom_version="1.19-SNAPSHOT"
 
 [mod]
-version = "1.1.1"
+version = "1.2.0"
 group = "doonv.entityselectortools"
 id = "entityselectortools"
 name = "Entity Selector Tools"
